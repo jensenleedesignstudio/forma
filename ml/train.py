@@ -1,6 +1,7 @@
 import torch
 import torch.nn as nn
 import torch.optim as optim
+import matplotlib.pyplot as plt
 
 # Support standalone execution and package imports.
 if __package__:
@@ -71,7 +72,74 @@ def train_step(
 
 
 # ============================================================
-# 4. MAIN TRAINING EXECUTION
+# 4. TRAINING LOSS VISUALIZATION
+# ============================================================
+
+def plot_training_loss(loss_history: list[float]) -> None:
+    """Visualize training loss across optimization iterations."""
+
+    # Generate iteration numbers.
+    iteration_numbers = range(1, len(loss_history) + 1)
+
+    # Initialize two side-by-side subplots.
+    fig, (linear_ax, log_ax) = plt.subplots(
+        1,
+        2,
+        figsize=(14, 5),
+        sharex=True,
+    )
+
+    # Plot the same measurements on both axes to compare absolute and relative changes.
+    for axis in (linear_ax, log_ax):
+        axis.plot(iteration_numbers, loss_history, label="Combined BCE and Dice loss")
+        axis.set_xlabel("Training iteration")
+        axis.set_ylabel("Loss")
+        axis.grid(True, which="both", alpha=0.25)
+        axis.legend()
+
+    # Matplotlib uses a linear scale by default. Only change the second axis.
+    linear_ax.set_title("Training loss (linear scale)")
+    if all(loss > 0 for loss in loss_history):
+        log_ax.set_yscale("log")
+        log_ax.set_title("Training loss (log scale)")
+    else:
+        # A regular log axis cannot display zero, even for a perfect prediction.
+        log_ax.set_yscale("symlog", linthresh=1e-8)
+        log_ax.set_title("Training loss (linear near zero, log elsewhere)")
+
+    fig.tight_layout()
+    plt.show()
+
+
+# ============================================================
+# 5. TRAINING STATISTICS
+# ============================================================
+
+def training_summary(loss_history: list[float]) -> None:
+    """Summarize the losses recorded before each optimizer update."""
+    if not loss_history:
+        print("No training losses recorded.")
+        return
+
+    initial_loss = loss_history[0]
+    final_loss = loss_history[-1]
+
+    print("\n--- Training Summary ---")
+    print(f"Initial loss: {initial_loss:.6f}")
+    print(f"Final loss: {final_loss:.6f}")
+    print(f"Minimum loss: {min(loss_history):.6f}")
+
+    # Percentage formatting converts the fractional change to a percentage.
+    if initial_loss != 0:
+        reduction = (initial_loss - final_loss) / initial_loss
+        print(f"Loss reduction: {reduction:.2%}")
+    else:
+        print("Loss reduction: undefined (initial loss was zero)")
+    print(f"Total iterations: {len(loss_history)}")
+
+
+# ============================================================
+# 6. MAIN TRAINING EXECUTION
 # ============================================================
 
 def main() -> None:
@@ -100,11 +168,14 @@ def main() -> None:
         loss_history.append(loss)
         print(f"Iteration: {iteration:03d} | Loss: {loss:.6f}")
 
-    print(f"First and last training losses: {loss_history[0]:.6f} -> {loss_history[-1]:.6f}")
+    # Print the summary before opening the interactive plot window.
+    training_summary(loss_history)
+    if loss_history:
+        plot_training_loss(loss_history)
 
 
 # ============================================================
-# 5. PROGRAM ENTRY POINT
+# 7. PROGRAM ENTRY POINT
 # ============================================================
 
 if __name__ == "__main__":
